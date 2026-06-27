@@ -2,53 +2,33 @@
 """
 OPN1LW 基因结构分析：打印每个外显子、内含子的长度。
 
-解析 data/OPN1LW.gff 获取基因坐标，
-读取 data/OPN1LW/gene.fna 获取基因序列，
+用 gffutils 解析 GFF3，Bio.SeqIO 读取 FASTA，
 计算并输出外显子/内含子/UTR/CDS 的长度信息。
 """
 
-from collections import defaultdict
 from pathlib import Path
-
+import gffutils
 from Bio import SeqIO
 
-# ──────────────────────────── GFF3 解析 ────────────────────────────
+# ──────────────────────────── GFF3 数据库加载 ────────────────────────────
 
 
-def parse_gff(gff_path: str) -> dict[str, list[dict]]:
-    """解析 GFF3 文件，返回按 type 分组的特征列表。
+def load_db(gff_path: str) -> "gffutils.FeatureDB":
+    """用 gffutils 解析 GFF3 并构建内存数据库。
 
-    每个特征是一个 dict，包含：
-    seqid, source, type, start, end, score, strand, phase, attributes
-    其中 start/end 是 int，attributes 是 dict。
+    关闭 infer 避免 gffutils 自行推断转录本/基因关系，
+    我们直接使用 GFF 中已有的 Parent-ID 层级。
     """
-    features: dict[str, list[dict]] = defaultdict(list)
-    with open(gff_path) as f:
-        for line in f:
-            if line.startswith("#"):
-                continue
-            parts = line.strip().split("\t")
-            if len(parts) < 9:
-                continue
-
-            attrs = {}
-            for kv in parts[8].split(";"):
-                if "=" in kv:
-                    k, v = kv.split("=", 1)
-                    attrs[k] = v
-
-            feat = {
-                "seqid": parts[0],
-                "source": parts[1],
-                "type": parts[2],
-                "start": int(parts[3]),
-                "end": int(parts[4]),
-                "strand": parts[6],
-                "phase": parts[7],
-                "attributes": attrs,
-            }
-            features[feat["type"]].append(feat)
-    return features
+    return gffutils.create_db(
+        str(gff_path),
+        dbfn=":memory:",
+        force=True,
+        keep_order=True,
+        merge_strategy="merge",
+        sort_attribute_values=True,
+        disable_infer_transcripts=True,
+        disable_infer_genes=True,
+    )
 
 
 # ──────────────────────────── 分析逻辑 ────────────────────────────
@@ -61,15 +41,21 @@ def analyze(gff_path: str, fasta_path: str):
     record = SeqIO.read(fasta_path, "fasta")
     full_seq = str(record.seq)
 
-    # 2. 解析标注
-    features = parse_gff(gff_path)
+    # 2. 用 gffutils 解析标注
+    db = load_db(gff_path)
 
-    gene = features["gene"][0]
-    gene_start = gene["start"]  # 染色体坐标
-    gene_end = gene["end"]
+    # 获取基因 (假设 GFF 中只有一个 gene feature)
+    genes = list(db.features_of_type("gene"))
+    if not genes:
+        raise ValueError("GFF 中未找到 gene feature")
+    gene = genes[0]
+    gene_id = gene.id
+    gene_start = gene.start
+    gene_end = gene.end
 
-    exons = sorted(features["exon"], key=lambda x: x["start"])
-    cdss = sorted(features.get("CDS", []), key=lambda x: x["start"])
+    # 通过 Parent 关系获取所有 exon / CDS
+    exons = sorted(db.children(gene_id, featuretype="exon"), key=lambda e: e.start)
+    cdss = sorted(db.children(gene_id, featuretype="CDS"), key=lambda c: c.start)
 
     # gene.fna 从 gene_start 开始，偏移 = gene_start - 1
     offset = gene_start - 1
@@ -78,10 +64,11 @@ def analyze(gff_path: str, fasta_path: str):
     print(f"{'='*66}")
     print("  OPN1LW 基因结构分析")
     print(f"{'='*66}")
-    print(f"  基因:  {gene['attributes'].get('gene', '?')}")
-    print(f"  描述:  {gene['attributes'].get('description', '?').replace('%2C', ',')}")
-    print(f"  位置:  {gene['seqid']}:{gene_start:,}-{gene_end:,}")
-    print(f"  链向:  {gene['strand']}")
+    print(f"  基因:  {gene.attributes.get('gene', ['?'])[0]}")
+    desc = gene.attributes.get('description', ['?'])[0].replace('%2C', ',')
+    print(f"  描述:  {desc}")
+    print(f"  位置:  {gene.seqid}:{gene_start:,}-{gene_end:,}")
+    print(f"  链向:  {gene.strand}")
     print(f"  基因全长:  {gene_end - gene_start + 1:,} bp  (序列文件确认 {len(full_seq):,} bp)")
     print()
 
@@ -93,8 +80,8 @@ def analyze(gff_path: str, fasta_path: str):
     intron_total = 0
 
     for i, exon in enumerate(exons):
-        e_start = exon["start"]
-        e_end = exon["end"]
+        e_start = exon.start
+        e_end = exon.end
         e_len = e_end - e_start + 1
         exon_total += e_len
 
@@ -106,17 +93,19 @@ def analyze(gff_path: str, fasta_path: str):
         exon_seq = full_seq[g_start - 1:g_end]
         assert len(exon_seq) == e_len, f"Exon {i+1} 长度不符！"
 
+        # 检查该外显子是否有 CDS 覆盖
         cds_note = ""
         for c in cdss:
-            if c["start"] == e_start:
-                cds_note = f"  (CDS starts here, phase={c['phase']})"
+            if c.start == e_start:
+                cds_note = f"  (CDS starts here, phase={c.frame})"
                 break
 
-        print(f"  Exon {i+1:<11} {e_start:>12,} – {e_end:<12,}  {g_start:>8,} – {g_end:<8,}  {e_len:>10,}{cds_note}")
+        print(f"  Exon {i+1:<11} {e_start:>12,} – {e_end:<12,}  "
+              f"{g_start:>8,} – {g_end:<8,}  {e_len:>10,}{cds_note}")
 
         # 内含子
         if i < len(exons) - 1:
-            next_start = exons[i + 1]["start"]
+            next_start = exons[i + 1].start
             i_start = e_end + 1
             i_end = next_start - 1
             i_len = i_end - i_start + 1
@@ -130,13 +119,12 @@ def analyze(gff_path: str, fasta_path: str):
             splice_acceptor = full_seq[gi_end - 2:gi_end]  # 末 2bp
             splice_note = f"  splice: {splice_donor}...{splice_acceptor}"
 
-            phase_calc = _codon_phase_at_boundary(cdss, exon, exons, i)
+            phase_calc = _codon_phase_from_cdss(cdss, exon, exons, i)
             if phase_calc is not None:
                 splice_note += f"  codon-phase: {phase_calc}"
 
-            print(
-                f"  Intron {i+1:<9} {i_start:>12,} – {i_end:<12,}  {gi_start:>8,} – {gi_end:<8,}  {i_len:>10,}{splice_note}"
-            )
+            print(f"  Intron {i+1:<9} {i_start:>12,} – {i_end:<12,}  "
+                  f"{gi_start:>8,} – {gi_end:<8,}  {i_len:>10,}{splice_note}")
 
     print(f"  {'-'*16} {'-'*28} {'-'*20} {'-'*12}")
     print(f"  {'Exon 合计':<16} {'':>28} {'':>20} {exon_total:>12,}")
@@ -149,10 +137,10 @@ def analyze(gff_path: str, fasta_path: str):
     print(f"  {'─'*62}")
     cds_total = 0
     for i, c in enumerate(cdss):
-        c_len = c["end"] - c["start"] + 1
+        c_len = c.end - c.start + 1
         cds_total += c_len
-        print(f"    CDS exon {i+1}: {c['start']:>12,} – {c['end']:<12,}  "
-              f"  {c_len:>4,} bp  phase={c['phase']}")
+        print(f"    CDS exon {i+1}: {c.start:>12,} – {c.end:<12,}  "
+              f"  {c_len:>4,} bp  phase={c.frame}")
 
     # UTR
     first_exon = exons[0]
@@ -160,8 +148,8 @@ def analyze(gff_path: str, fasta_path: str):
     first_cds = cdss[0]
     last_cds = cdss[-1]
 
-    utr5_len = first_cds["start"] - first_exon["start"]
-    utr3_len = last_exon["end"] - last_cds["end"]
+    utr5_len = first_cds.start - first_exon.start
+    utr3_len = last_exon.end - last_cds.end
 
     print()
     print(f"  5' UTR: {utr5_len} bp  (exon 1 中 CDS 之前的部分)")
@@ -170,35 +158,25 @@ def analyze(gff_path: str, fasta_path: str):
     print(f"  {'='*66}")
 
 
-def _codon_phase_at_boundary(cdss, exon, exons, idx):
+def _codon_phase_from_cdss(cdss, exon, exons, idx):
     """给定当前外显子和 CDS 信息，推断该外显子 3' 端切开密码子的碱基数。
 
     返回 (N) 表示密码子在 exon 边界被切掉 N 个碱基，下一个外显子需要补足。
     """
-    cds_start = None
-    cds_end = None
+    # 如果当前外显子的 CDS phase 已知，直接用
     for c in cdss:
-        if c["start"] == exon["start"]:
-            cds_start = c["start"]
-            cds_end = c["end"]
+        if c.start == exon.start:
+            frame = c.frame
+            if frame is not None and frame != "." and str(frame).isdigit():
+                return int(frame)
             break
-    if cds_start is None:
-        return None
-    cds_len = cds_end - cds_start + 1
-    # 如果 phase（当前外显子的 CDS 起始 phase）已知，直接用
-    phase_str = None
-    for c in cdss:
-        if c["start"] == exon["start"]:
-            phase_str = c["phase"]
-            break
-    if phase_str and phase_str != ".":
-        return int(phase_str)
-    # 又或者自己算：累计到此的外显子 CDS 长度 % 3
+
+    # 否则累计到此的 CDS 长度 % 3
     cumulative = 0
     for j, e in enumerate(exons[:idx + 1]):
         for c in cdss:
-            if c["start"] == e["start"]:
-                cumulative += c["end"] - c["start"] + 1
+            if c.start == e.start:
+                cumulative += c.end - c.start + 1
                 break
     return cumulative % 3
 
