@@ -88,7 +88,7 @@ def design(target_seq: str, exon5_offset: int) -> list[dict]:
     e5_start_target = exon5_offset + 1
     e5_end_target = e5_start_target + 239
 
-    results = primer3.bindings.designPrimers(
+    results = primer3.bindings.design_primers(
         {
             "SEQUENCE_ID": "target",
             "SEQUENCE_TEMPLATE": target_seq
