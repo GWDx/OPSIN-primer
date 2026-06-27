@@ -69,13 +69,20 @@ def exon_aa_boundaries(gff_path: str) -> list[dict]:
             "exon": f"Exon {i+1}",
             "start_aa": start_aa,
             "end_aa": end_aa,
-            "phase": phase,
-            "bridging": has_bridging,
             "cds_len": cds_len,
+            "bridging": has_bridging,
         })
 
-    # 最后一个外显子的最后一个密码子是终止 → 不计入蛋白
+    # 最后一外显子的最后一个密码子是终止 → 不计入蛋白
     result[-1]["end_aa"] -= 1
+
+    # 填 tail_phase: 下一 CDS 的 phase（用于补全桥接密码子）
+    for i, ex in enumerate(result):
+        if i + 1 < len(cdss):
+            nxt = int(cdss[i + 1].frame) if cdss[i + 1].frame not in (".", None) else 0
+            ex["tail_phase"] = nxt if ex["bridging"] else 0
+        else:
+            ex["tail_phase"] = 0
 
     return result
 
@@ -122,10 +129,8 @@ def diff(seqs: dict[str, str], exons: list[dict]):
 
         # 额外信息
         extra = ""
-        if ex["phase"] > 0:
-            extra += f"  (承接上一外显子, codon-phase={ex['phase']})"
-        if ex["bridging"]:
-            extra += "  [末尾 1 aa 跨越边界]"
+        if ex["tail_phase"] > 0:
+            extra += f"  末尾 phase={ex['tail_phase']}"
 
         # 打印块
         n_cols = s1 - s0
