@@ -123,8 +123,7 @@ def diff_pairwise(ref: str, ref_label: str, qry: str, qry_label: str, features: 
     for b in blocks:
         ref_pos = b["ref_start"] if b["type"] != "ins" else max(b["ref_start"], 1)
         feat = find_feature(features, ref_pos) or "?"
-        if (merged and merged[-1]["type"] == b["type"]
-                and b["type"] == "ins"
+        if (merged and merged[-1]["type"] == b["type"] and b["type"] == "ins"
                 and find_feature(features, max(merged[-1]["ref_start"], 1)) == feat):
             prev = merged[-1]
             prev["ref_seq"] += b["ref_seq"]

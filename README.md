@@ -1,4 +1,11 @@
-## 数据准备
+## 环境
+
+```
+pip install biopython gffutils primer3-py
+```
+
+
+## 数据下载所使用的命令
 
 1. 下载 OPN1LW 和 OPN1MW 的基因数据
 
