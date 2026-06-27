@@ -37,9 +37,13 @@ def load_db(gff_path: str) -> "gffutils.FeatureDB":
 def analyze(gff_path: str, fasta_path: str):
     """从 GFF + FASTA 中分析基因结构并打印结果。"""
 
-    # 1. 读序列
-    record = SeqIO.read(fasta_path, "fasta")
+    # 1. 读序列 (选取第一条记录，对应 GRCh38 / NC_000023.11)
+    records = list(SeqIO.parse(fasta_path, "fasta"))
+    record = records[0]
     full_seq = str(record.seq)
+    if len(records) > 1:
+        print(f"  ⓘ  gene.fna 包含 {len(records)} 条序列，取用第 1 条: {record.id}")
+        print()
 
     # 2. 用 gffutils 解析标注
     db = load_db(gff_path)
