@@ -86,7 +86,7 @@ def analyze(gff_path: str, fasta_path: str):
         last5 = seq[-5:].upper()
 
         name = f"Exon {i+1}"
-        print(f"  {name:<10}  {e_len:>10}  {first5:<8} {last5:<8}")
+        print(f"\033[1m  {name:<10}  {e_len:>10}  {first5:<8} {last5:<8}\033[0m")
 
         if i < len(exons) - 1:
             next_start = exons[i + 1].start
