@@ -109,7 +109,7 @@ def analyze_gene(gene_label: str, gff_path: str, fasta_path: str):
 
 # ──────────────────────────── 入口 ────────────────────────────
 
-GENE_LIST = ["OPN1LW", "OPN1MW"]
+GENE_LIST = ["OPN1LW", "OPN1MW", "OPN1MW2", "OPN1MW3"]
 
 
 def main():
