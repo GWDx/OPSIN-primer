@@ -166,8 +166,14 @@ def diff(seqs: dict[str, str], exons: list[dict]):
 
     print()
     print(f"  差异位点: {len(diffs)} / {len(ref)}  ({len(diffs)/len(ref)*100:.1f}%)")
-    mw_set = {seqs["OPN1MW"], seqs["OPN1MW2"], seqs["OPN1MW3"]}
-    if len(mw_set) == 1:
+    # MW/MW2/MW3 之间的差异
+    mw_labels = ["OPN1MW", "OPN1MW2", "OPN1MW3"]
+    mw_diffs = 0
+    for pos in range(len(seqs["OPN1MW"])):
+        chars = {seqs[label][pos] for label in mw_labels if pos < len(seqs[label])}
+        if len(chars) > 1:
+            mw_diffs += 1
+    if mw_diffs == 0:
         print("  MW / MW2 / MW3: 三者完全相同")
 
 
