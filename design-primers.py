@@ -83,28 +83,10 @@ def check_primer_across_genes(primer_seq: str, genes: dict) -> dict:
 
 
 def design(target_seq: str, exon5_offset: int) -> list[dict]:
-    """对目标区域设计引物，保留 Exon 5 完整覆盖。"""
+    """对目标区域设计引物。"""
 
-    # target 内部的 Exon 5 范围
-    e5_start_target = exon5_offset + 1  # 1-based in target
-    e5_end_target = e5_start_target + 239  # Exon 5 = 240 bp
-
-    # Primer3 配置
-    args = {
-        "SEQUENCE_TEMPLATE": target_seq,
-        "SEQUENCE_INCLUDED_REGION": [e5_start_target - 1, 240],
-        "PRIMER_PRODUCT_SIZE_RANGE": [[PRODUCT_MIN, PRODUCT_MAX]],
-        "PRIMER_NUM_RETURN": 10,
-        "PRIMER_MIN_SIZE": PRIMER_LEN[0],
-        "PRIMER_OPT_SIZE": 20,
-        "PRIMER_MAX_SIZE": PRIMER_LEN[1],
-        "PRIMER_MIN_TM": TM_RANGE[0],
-        "PRIMER_OPT_TM": 60,
-        "PRIMER_MAX_TM": TM_RANGE[1],
-        "PRIMER_MIN_GC": GC_RANGE[0],
-        "PRIMER_MAX_GC": GC_RANGE[1],
-        "PRIMER_MAX_END_STABILITY": 100,
-    }
+    e5_start_target = exon5_offset + 1
+    e5_end_target = e5_start_target + 239
 
     results = primer3.bindings.designPrimers(
         {
@@ -132,16 +114,29 @@ def design(target_seq: str, exon5_offset: int) -> list[dict]:
     for i in range(results.get("PRIMER_PAIR_NUM_RETURNED", 0)):
         left = results[f"PRIMER_LEFT_{i}_SEQUENCE"]
         right = results[f"PRIMER_RIGHT_{i}_SEQUENCE"]
+        left_pos = results[f"PRIMER_LEFT_{i}"][0] + 1
+        right_pos = results[f"PRIMER_RIGHT_{i}"][0] + 1
+        left_loc = "I4" if left_pos <= exon5_offset else "E5"
+        right_loc = "I5" if right_pos >= e5_end_target else "E5"
+
         pairs.append({
             "left": left,
             "right": right,
+            "left_len": len(left),
+            "right_len": len(right),
             "left_tm": results[f"PRIMER_LEFT_{i}_TM"],
             "right_tm": results[f"PRIMER_RIGHT_{i}_TM"],
             "left_gc": results[f"PRIMER_LEFT_{i}_GC_PERCENT"],
             "right_gc": results[f"PRIMER_RIGHT_{i}_GC_PERCENT"],
             "product": results[f"PRIMER_PAIR_{i}_PRODUCT_SIZE"],
-            "left_pos": results[f"PRIMER_LEFT_{i}"][0] + 1,
-            "right_pos": results[f"PRIMER_RIGHT_{i}"][0] + 1,
+            "left_pos": left_pos,
+            "right_pos": right_pos,
+            "left_loc": left_loc,
+            "right_loc": right_loc,
+            "self_any": results.get(f"PRIMER_LEFT_{i}_SELF_ANY_TH", 0),
+            "self_end": results.get(f"PRIMER_LEFT_{i}_SELF_END_TH", 0),
+            "pair_any": results.get(f"PRIMER_PAIR_{i}_COMPL_ANY_TH", 0),
+            "pair_end": results.get(f"PRIMER_PAIR_{i}_COMPL_END_TH", 0),
         })
     return pairs
 
@@ -167,10 +162,12 @@ def main():
     print()
 
     # 验证每条引物在四个基因中的匹配
-    print(
-        f"  {'#':<3} {'正向 (5→3)':<22} {'Tm':>5} {'反向 (5→3)':<22} {'Tm':>5} {'产物':>5} {'LW':>4} {'MW':>4} {'M2':>4} {'M3':>4}"
-    )
-    print(f"  {'-'*3} {'-'*22} {'-'*5} {'-'*22} {'-'*5} {'-'*5} {'-'*4} {'-'*4} {'-'*4} {'-'*4}")
+    print(f"  {'#':<3} {'正向 (5→3)':<22} {'Tm':>5} {'GC%':>4} {'位':>3}"
+          f" {'反向 (5→3)':<22} {'Tm':>5} {'GC%':>4} {'位':>3}"
+          f" {'产物':>5} {'二聚':>4} {'发夹':>4} {'配':>2}")
+    print(f"  {'-'*3} {'-'*22} {'-'*5} {'-'*4} {'-'*3}"
+          f" {'-'*22} {'-'*5} {'-'*4} {'-'*3}"
+          f" {'-'*5} {'-'*4} {'-'*4} {'-'*2}")
 
     for idx, p in enumerate(pairs):
 
@@ -183,14 +180,17 @@ def main():
         all_ok = list(left_s.values()) + list(right_s.values())
         score = sum(v == "✓" for v in all_ok)
 
-        print(f"  {idx+1:<3} {p['left']:<22} {p['left_tm']:>4.1f} "
-              f"{p['right']:<22} {p['right_tm']:>4.1f} "
-              f"{p['product']:>5} "
-              f"{left_s['OPN1LW']}/{right_s['OPN1LW']}  "
-              f"{left_s['OPN1MW']}/{right_s['OPN1MW']}  "
-              f"{left_s['OPN1MW2']}/{right_s['OPN1MW2']}  "
-              f"{left_s['OPN1MW3']}/{right_s['OPN1MW3']}  "
-              f"({score}/8)")
+        # 二聚体和发夹：取正反向中较差的；阈值 > 0 为有风险
+        dimer = max(p["pair_any"], p["pair_end"])
+        hairpin = max(p["self_any"], p["self_end"])
+        d_flag = "!" if dimer > 0 else "·"
+        h_flag = "!" if hairpin > 0 else "·"
+
+        print(f"  {idx+1:<3} {p['left']:<22} {p['left_tm']:>4.1f} {p['left_gc']:>3.0f}% {p['left_loc']:>3}"
+              f" {p['right']:<22} {p['right_tm']:>4.1f} {p['right_gc']:>3.0f}% {p['right_loc']:>3}"
+              f" {p['product']:>5}"
+              f" {dimer:>3.0f}{d_flag} {hairpin:>3.0f}{h_flag}"
+              f" {score:>2}")
 
 
 if __name__ == "__main__":
