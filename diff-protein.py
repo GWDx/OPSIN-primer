@@ -143,6 +143,28 @@ def diff(seqs: dict[str, str], exons: list[dict]):
         print(f"  {', '.join(info_parts)}{extra}")
         print()
 
+    # ─────── 差异位点汇总表 ───────
+    pos_to_exon = {}
+    for ex in exons:
+        for p in range(ex["start_aa"], ex["end_aa"] + 1):
+            pos_to_exon[p] = ex["exon"]
+
+    sorted_diffs = sorted(diffs)
+    if sorted_diffs:
+        print(f"  {'Pos':<6} {'Exon':<10} {'LW':<6} {'MW':<6} {'MW2':<6} {'MW3':<6}")
+        print(f"  {'-'*6} {'-'*10} {'-'*6} {'-'*6} {'-'*6} {'-'*6}")
+        for p in sorted_diffs:
+            exon_label = pos_to_exon.get(p + 1, "?")
+            print(f"  {p+1:<6} {exon_label:<10} "
+                  f"{seqs['OPN1LW'][p]:<6} {seqs['OPN1MW'][p]:<6} "
+                  f"{seqs['OPN1MW2'][p]:<6} {seqs['OPN1MW3'][p]:<6}")
+
+    print()
+    print(f"  差异位点: {len(diffs)} / {len(ref)}  ({len(diffs)/len(ref)*100:.1f}%)")
+    mw_set = {seqs["OPN1MW"], seqs["OPN1MW2"], seqs["OPN1MW3"]}
+    if len(mw_set) == 1:
+        print("  MW / MW2 / MW3: 三者完全相同")
+
 
 def main():
     data_dir = Path(__file__).parent / "data"
