@@ -104,7 +104,7 @@ def analyze_gene(gene_label: str, gff_path: str, fasta_path: str):
     print()
     print(f"  5' UTR: {utr5_len} bp")
     print(f"  3' UTR: {utr3_len} bp")
-    print(f"  CDS: {cds_total} bp  →  {cds_total // 3} aa")
+    print(f"  CDS: {cds_total} bp  →  {cds_total // 3 - 1} aa (excl. stop)")
 
 
 # ──────────────────────────── 入口 ────────────────────────────
