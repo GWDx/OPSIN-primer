@@ -11,7 +11,7 @@ from pathlib import Path
 import gffutils
 from Bio import Align, SeqIO
 
-TARGETS = ["OPN1MW2", "OPN1MW3"]
+TARGETS = ["OPN1LW", "OPN1MW2", "OPN1MW3"]
 
 
 def load_gene(data_dir: Path, label: str) -> str:
