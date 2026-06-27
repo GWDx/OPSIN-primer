@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-OPN1LW 基因结构分析：打印每个外显子、内含子的长度。
+OPN1LW / OPN1MW 基因结构分析：打印每个外显子、内含子的长度。
 
 用 gffutils 解析 GFF3，Bio.SeqIO 读取 FASTA，
 计算并输出外显子/内含子/UTR/CDS 的长度信息。
 """
 
 from pathlib import Path
+
 import gffutils
 from Bio import SeqIO
 
@@ -14,11 +15,7 @@ from Bio import SeqIO
 
 
 def load_db(gff_path: str) -> "gffutils.FeatureDB":
-    """用 gffutils 解析 GFF3 并构建内存数据库。
-
-    关闭 infer 避免 gffutils 自行推断转录本/基因关系，
-    我们直接使用 GFF 中已有的 Parent-ID 层级。
-    """
+    """用 gffutils 解析 GFF3 并构建内存数据库。"""
     return gffutils.create_db(
         str(gff_path),
         dbfn=":memory:",
@@ -34,21 +31,16 @@ def load_db(gff_path: str) -> "gffutils.FeatureDB":
 # ──────────────────────────── 分析逻辑 ────────────────────────────
 
 
-def analyze(gff_path: str, fasta_path: str):
-    """从 GFF + FASTA 中分析基因结构并打印结果。"""
+def analyze_gene(gene_label: str, gff_path: str, fasta_path: str):
+    """分析单个基因结构并打印结果。"""
 
-    # 1. 读序列 (选取第一条记录，对应 GRCh38 / NC_000023.11)
+    # 1. 读序列
     records = list(SeqIO.parse(fasta_path, "fasta"))
     record = records[0]
     full_seq = str(record.seq)
-    if len(records) > 1:
-        print(f"  ⓘ  gene.fna 包含 {len(records)} 条序列，取用第 1 条: {record.id}")
-        print()
 
     # 2. 用 gffutils 解析标注
     db = load_db(gff_path)
-
-    # 获取基因 (假设 GFF 中只有一个 gene feature)
     genes = list(db.features_of_type("gene"))
     if not genes:
         raise ValueError("GFF 中未找到 gene feature")
@@ -66,7 +58,7 @@ def analyze(gff_path: str, fasta_path: str):
 
     # ──────────────────────── Meta ────────────────────────
     n_records = len(records)
-    print(f"  Gene: {gene.attributes.get('gene', ['?'])[0]}")
+    print(f"  Gene: {gene_label}")
     print(f"  DNA 序列数: {n_records}")
     if n_records > 1:
         print(f"           取用: {record.id}")
@@ -117,18 +109,29 @@ def analyze(gff_path: str, fasta_path: str):
 
 # ──────────────────────────── 入口 ────────────────────────────
 
+GENE_LIST = ["OPN1LW", "OPN1MW"]
+
 
 def main():
     data_dir = Path(__file__).parent / "data"
-    gff_path = data_dir / "OPN1LW.gff"
-    fasta_path = data_dir / "OPN1LW" / "gene.fna"
 
-    for p, label in [(gff_path, "GFF"), (fasta_path, "FASTA")]:
-        if not p.exists():
-            print(f"错误：找不到 {label} 文件：{p}")
-            raise SystemExit(1)
+    for idx, label in enumerate(GENE_LIST):
+        if idx > 0:
+            print()
+        print(f"{'='*60}")
+        print(f"  {label}")
+        print(f"{'='*60}")
+        print()
 
-    analyze(str(gff_path), str(fasta_path))
+        gff_path = data_dir / f"{label}.gff"
+        fasta_path = data_dir / label / "gene.fna"
+
+        for p, desc in [(gff_path, "GFF"), (fasta_path, "FASTA")]:
+            if not p.exists():
+                print(f"  错误：找不到 {desc} 文件：{p}")
+                raise SystemExit(1)
+
+        analyze_gene(label, str(gff_path), str(fasta_path))
 
 
 if __name__ == "__main__":
