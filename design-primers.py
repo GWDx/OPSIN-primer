@@ -162,23 +162,28 @@ def main():
     print()
 
     # 验证每条引物在四个基因中的匹配
-    print(f"  {'#':<3} {'Forward (5-3)':<22} {'Tm':>5} {'GC%':>4} {'Loc':>3}"
-          f" {'Reverse (5-3)':<22} {'Tm':>5} {'GC%':>4} {'Loc':>3}"
-          f" {'Prod':>5} {'Dim':>4} {'HP':>4} {'OK':>2}")
-    print(f"  {'-'*3} {'-'*22} {'-'*5} {'-'*4} {'-'*3}"
-          f" {'-'*22} {'-'*5} {'-'*4} {'-'*3}"
-          f" {'-'*5} {'-'*4} {'-'*4} {'-'*2}")
+    header = (f"  {'#':<3} {'Forward (5-3)':<22} {'Tm':>5} {'GC%':>4} {'Loc':>3}"
+              f" {'Reverse (5-3)':<22} {'Tm':>5} {'GC%':>4} {'Loc':>3}"
+              f" {'MW_F':>6} {'MW_R':>6} {'Prod':>5} {'Dim':>4} {'HP':>4} {'OK':>2}")
+    sep = (f"  {'-'*3} {'-'*22} {'-'*5} {'-'*4} {'-'*3}"
+           f" {'-'*22} {'-'*5} {'-'*4} {'-'*3}"
+           f" {'-'*6} {'-'*6} {'-'*5} {'-'*4} {'-'*4} {'-'*2}")
+    print(header)
+    print(sep)
+
+    def check(primer):
+        rc = str(Seq(primer).reverse_complement())
+        return {lbl: "✓" if (primer in genes[lbl] or rc in genes[lbl]) else "✗" for lbl in GENE_LIST}
 
     for idx, p in enumerate(pairs):
-
-        def check(primer):
-            rc = str(Seq(primer).reverse_complement())
-            return {lbl: "✓" if (primer in genes[lbl] or rc in genes[lbl]) else "✗" for lbl in GENE_LIST}
-
         left_s = check(p["left"])
         right_s = check(p["right"])
-        all_ok = list(left_s.values()) + list(right_s.values())
-        score = sum(v == "✓" for v in all_ok)
+        score = sum(v == "✓" for v in list(left_s.values()) + list(right_s.values()))
+
+        # MW 中的基因相对位置 (1-based)
+        rev_rc = str(Seq(p["right"]).reverse_complement())
+        mw_f = genes["OPN1MW"].find(p["left"]) + 1
+        mw_r = genes["OPN1MW"].find(rev_rc) + 1
 
         # 二聚体和发夹：取正反向中较差的；阈值 > 0 为有风险
         dimer = max(p["pair_any"], p["pair_end"])
@@ -188,6 +193,7 @@ def main():
 
         print(f"  {idx+1:<3} {p['left']:<22} {p['left_tm']:>4.1f} {p['left_gc']:>3.0f}% {p['left_loc']:>3}"
               f" {p['right']:<22} {p['right_tm']:>4.1f} {p['right_gc']:>3.0f}% {p['right_loc']:>3}"
+              f" {mw_f:>6} {mw_r:>6}"
               f" {p['product']:>5}"
               f" {dimer:>3.0f}{d_flag} {hairpin:>3.0f}{h_flag}"
               f" {score:>2}")
