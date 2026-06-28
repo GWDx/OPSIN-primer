@@ -53,16 +53,38 @@
 | 1     | 60      | E5+I5 | 7!   | 0    | 357  | 二聚风险       |
 | 2     | 60      | E5+I5 | 7!   | 0    | 358  | 二聚风险       |
 
-## 最终推荐 — Pair #9
+## 最终推荐 — Pair #4 vs Sort#7
+
+经过更大规模筛选（Primer3 返回 1000 对 + 自定义评分公式 `Loc×30 + Dim×25 + HP×20 + Prod×15 + Match×10`）以及 SNP 检查后，
+以下两对引物均为可行方案，但 SNP 风险不同：
+
+|                | #4                                 | Sort#7                |
+| -------------- | ---------------------------------- | --------------------- |
+| FWD            | CTCCCTTAGGTGGCAAAGCA               | CCACTCAGGGCTGGAAGATG  |
+| REV            | CTGAGCCTTTCCCGGTCATT               | TGCTGATGGTGTTGCTTACCT |
+| Tm (F/R)       | 60.0 / 60.0 °C                     | 60.1 / 59.9 °C        |
+| GC (F/R)       | 55% / 55%                          | 60% / 48%             |
+| 位置           | I4 + I5                            | I4 + I5               |
+| 产物           | 395 bp                             | 379 bp                |
+| 二聚 / 发夹    | 0 / 0                              | 0 / 0                 |
+| 四基因匹配     | 8/8                                | 8/8                   |
+| BLAST 特异     | ✅ ChrX 唯一                        | ✅ ChrX 唯一           |
+| In silico PCR  | ✅ 仅 ChrX                          | ✅ 仅 ChrX             |
+| dbSNP (snp151) | rs782159246, MW REV 位点 6/20, C/G | **0 SNP**             |
+| SNP 风险       | ⚠️ 低 (MAF 2.4%)                    | ✅ 无                  |
+
+> 两对引物均可用于共扩增。**Sort#7 在 SNP 层面更安全（零 SNP），推荐优先使用。**
+> #4 作为备选，SNP 在引物位点 6/20 距 3' 端 14 bp，对扩增影响极小。
+
+### Sort#7 详细
 
 ```
-正向 (I4):  TCCCTTAGGTGGCAAAGCAG  (20 bp, Tm=60.0°C, GC=55%)
-反向 (I5):  TTTCCCGGTCATTTCCCTGG  (20 bp, Tm=60.0°C, GC=55%)
+正向 (I4):  CCACTCAGGGCTGGAAGATG  (20 bp, Tm=60.1°C, GC=60%)
+反向 (I5):  TGCTGATGGTGTTGCTTACCT  (21 bp, Tm=59.9°C, GC=48%)
 
-产物长度:   387 bp (覆盖 Exon 5 全长 240 bp + 两侧内含子)
+产物长度:   379 bp (覆盖 Exon 5 全长 240 bp + 两侧内含子)
+MW 相对坐标: FWD=10693, REV=11051
 ```
-
-四基因 (LW/MW/MW2/MW3) 引物结合位点完全保守，Tm 一致，无二聚/发夹风险。
 
 ## BLAST 特异性验证
 
