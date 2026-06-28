@@ -12,8 +12,8 @@ import pymysql
 from Bio import SeqIO
 from Bio.Seq import Seq
 
-FWD = "TCCCTTAGGTGGCAAAGCAG"
-REV = "TTTCCCGGTCATTTCCCTGG"
+FWD = "CCACTCAGGGCTGGAAGATG"
+REV = "TGCTGATGGTGTTGCTTACCT"
 REV_RC = str(Seq(REV).reverse_complement())  # + 链上的反向引物结合位点
 GENES = ["OPN1LW", "OPN1MW", "OPN1MW2", "OPN1MW3"]
 
