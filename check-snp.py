@@ -10,14 +10,19 @@ from pathlib import Path
 import gffutils
 import pymysql
 from Bio import SeqIO
+from Bio.Seq import Seq
 
 FWD = "TCCCTTAGGTGGCAAAGCAG"
 REV = "TTTCCCGGTCATTTCCCTGG"
+REV_RC = str(Seq(REV).reverse_complement())  # + 链上的反向引物结合位点
 GENES = ["OPN1LW", "OPN1MW", "OPN1MW2", "OPN1MW3"]
 
 
 def compute_regions(data_dir: Path):
-    """从序列 + GFF 计算每条引物在每个基因中的染色体坐标。"""
+    """从序列 + GFF 计算每条引物在每个基因中的染色体坐标。
+
+    正向引物直接搜索，反向引物搜索其反向互补（出现在 + 链上）。
+    """
     regions = []
     for gene in GENES:
         seq = str(next(SeqIO.parse(data_dir / gene / "gene.fna", "fasta")).seq).upper()
@@ -32,7 +37,7 @@ def compute_regions(data_dir: Path):
         )
         g = list(db.features_of_type("gene"))[0]
         offset = g.start - 1
-        for primer, label in [(FWD, "FWD"), (REV, "REV")]:
+        for primer, label in [(FWD, "FWD"), (REV_RC, "REV")]:
             pos = seq.find(primer)
             if pos < 0:
                 continue
