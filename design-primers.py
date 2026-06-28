@@ -97,7 +97,7 @@ def design(target_seq: str, exon5_offset: int) -> list[dict]:
             "PRIMER_PICK_LEFT_PRIMER": 1,
             "PRIMER_PICK_RIGHT_PRIMER": 1,
             "PRIMER_PRODUCT_SIZE_RANGE": [[PRODUCT_MIN, PRODUCT_MAX]],
-            "PRIMER_NUM_RETURN": 10,
+            "PRIMER_NUM_RETURN": 20,
             "PRIMER_MIN_SIZE": PRIMER_LEN[0],
             "PRIMER_OPT_SIZE": 20,
             "PRIMER_MAX_SIZE": PRIMER_LEN[1],
